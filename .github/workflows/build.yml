@@ -11,20 +11,24 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.22.0'
-          java-version: '17'
+          flutter-version: '3.24.5'
+          channel: 'stable'
       - run: flutter create --project-name dil9 temp_app
       - run: |
           mkdir -p temp_app/assets
           cp index.html temp_app/assets/index.html
-          python3 -c "
+          python3 << 'PY'
           import pathlib
           p = pathlib.Path('temp_app/pubspec.yaml')
           t = p.read_text()
-          if 'assets/index.html' not in t:
-              t = t.replace('flutter:', 'flutter:\n  assets:\n    - assets/index.html')
+          # Hapus assets lama kalo ada yang nyasar
+          t = t.replace("  assets:\n    - assets/index.html\n", "")
+          # Tempel di tempat yang bener: di bawah uses-material-design
+          t = t.replace("  uses-material-design: true", "  uses-material-design: true\n  assets:\n    - assets/index.html")
           p.write_text(t)
-          "
+          print("--- pubspec fixed ---")
+          print(t[t.find("flutter:"):])
+          PY
           cat > temp_app/lib/main.dart << 'DART'
           import 'package:flutter/material.dart';
           import 'package:flutter/services.dart';
