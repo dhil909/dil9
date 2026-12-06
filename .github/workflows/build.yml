@@ -1,4 +1,4 @@
-name: Build APK Offline
+name: Build APK Native Smooth
 on: [push]
 jobs:
   build:
@@ -15,37 +15,116 @@ jobs:
           channel: 'stable'
       - run: flutter create --project-name dil9 temp_app
       - run: |
-          mkdir -p temp_app/assets
-          cp index.html temp_app/assets/index.html
-          python3 << 'PY'
-          import pathlib
-          p = pathlib.Path('temp_app/pubspec.yaml')
-          t = p.read_text()
-          # Hapus assets lama kalo ada yang nyasar
-          t = t.replace("  assets:\n    - assets/index.html\n", "")
-          # Tempel di tempat yang bener: di bawah uses-material-design
-          t = t.replace("  uses-material-design: true", "  uses-material-design: true\n  assets:\n    - assets/index.html")
-          p.write_text(t)
-          print("--- pubspec fixed ---")
-          print(t[t.find("flutter:"):])
-          PY
           cat > temp_app/lib/main.dart << 'DART'
           import 'package:flutter/material.dart';
-          import 'package:flutter/services.dart';
-          import 'package:webview_flutter/webview_flutter.dart';
-          void main(){ runApp(const MyApp()); }
-          class MyApp extends StatelessWidget {
-            const MyApp({super.key});
-            @override
-            Widget build(BuildContext context) {
-              final c = WebViewController()..setJavaScriptMode(JavaScriptMode.unrestricted)..setBackgroundColor(Colors.white);
-              rootBundle.loadString('assets/index.html').then((html){ c.loadHtmlString(html, baseUrl: 'https://localhost/'); });
-              return MaterialApp(debugShowCheckedModeBanner:false, home:Scaffold(body:SafeArea(child:WebViewWidget(controller:c))));
+          import 'package:intl/intl.dart';
+          void main(){ runApp(const DompetKuApp()); }
+          class DompetKuApp extends StatelessWidget{
+            const DompetKuApp({super.key});
+            @override Widget build(BuildContext context){
+              return MaterialApp(debugShowCheckedModeBanner:false, theme: ThemeData(useMaterial3:true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F46E5), brightness: Brightness.light), fontFamily: 'Roboto'), home: const HomePage());
+            }
+          }
+          class Tx{ final String title; final String cat; final double amount; final bool isIn; final DateTime date; final IconData icon; Tx(this.title,this.cat,this.amount,this.isIn,this.date,this.icon); }
+          class HomePage extends StatefulWidget{ const HomePage({super.key}); @override State<HomePage> createState()=>_HomeState(); }
+          class _HomeState extends State<HomePage> with SingleTickerProviderStateMixin{
+            int tab=0;
+            List<Tx> txs=[
+              Tx('Gaji Bulanan','Gaji',5200000,true,DateTime.now().subtract(const Duration(hours:2)),Icons.account_balance_wallet),
+              Tx('Belanja Harian','Makanan',-85000,false,DateTime.now().subtract(const Duration(hours:5)),Icons.fastfood),
+              Tx('Top Up Dana','Transfer',-200000,false,DateTime.now().subtract(const Duration(days:1)),Icons.swap_horiz),
+              Tx('Freelance Design','Kerja',750000,true,DateTime.now().subtract(const Duration(days:1)),Icons.design_services),
+              Tx('Bensin Motor','Transport',-50000,false,DateTime.now().subtract(const Duration(days:2)),Icons.local_gas_station),
+            ];
+            double get saldo => txs.fold(0,(s,t)=>s+t.amount);
+            double get masuk => txs.where((t)=>t.isIn).fold(0,(s,t)=>s+t.amount);
+            double get keluar => txs.where((t)=>!t.isIn).fold(0,(s,t)=>s+t.amount.abs());
+            String fmt(double v)=> NumberFormat.currency(locale:'id_ID',symbol:'Rp ',decimalDigits:0).format(v);
+            void addTx(String title,double amount,bool isIn,String cat){
+              setState(()=> txs.insert(0, Tx(title,cat, isIn?amount:-amount, isIn, DateTime.now(), isIn?Icons.arrow_downward:Icons.arrow_upward)));
+            }
+            @override Widget build(BuildContext context){
+              return Scaffold(
+                backgroundColor: const Color(0xFFF8FAFC),
+                body: SafeArea(child: tab==0 ? buildHome() : tab==1 ? buildStats() : buildProfile()),
+                bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected:(i)=>setState(()=>tab=i), destinations: const [
+                  NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label:'Beranda'),
+                  NavigationDestination(icon: Icon(Icons.pie_chart_outline), selectedIcon: Icon(Icons.pie_chart), label:'Statistik'),
+                  NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label:'Profil'),
+                ]),
+                floatingActionButton: FloatingActionButton.extended(onPressed: showAdd, label: const Text('Tambah'), icon: const Icon(Icons.add), backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+              );
+            }
+            Widget buildHome(){
+              return ListView(padding: const EdgeInsets.all(20), children:[
+                Row(children:[const CircleAvatar(backgroundColor: Color(0xFF4F46E5), child: Text('D', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))), const SizedBox(width:12), const Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text('Selamat Siang,', style: TextStyle(color: Colors.grey, fontSize:13)), Text('Dhilz 👋', style: TextStyle(fontWeight: FontWeight.bold, fontSize:18))]), const Spacer(), IconButton(onPressed: (){}, icon: const Icon(Icons.notifications_none, size:28))]),
+                const SizedBox(height:20),
+                Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(gradient: const LinearGradient(colors:[Color(0xFF4F46E5), Color(0xFF7C3AED)], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(24), boxShadow:[BoxShadow(color: Colors.indigo.withOpacity(0.3), blurRadius:20, offset: const Offset(0,10))]), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
+                  const Row(children:[Text('Total Saldo', style: TextStyle(color: Colors.white70)), Spacer(), Icon(Icons.visibility, color: Colors.white70, size:18)]),
+                  const SizedBox(height:8), Text(fmt(saldo), style: const TextStyle(color: Colors.white, fontSize:32, fontWeight: FontWeight.w800)),
+                  const SizedBox(height:18), Row(children:[
+                    Expanded(child: Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(14)), child: Row(children:[const Icon(Icons.arrow_downward, color: Colors.greenAccent, size:18), const SizedBox(width:6), Column(crossAxisAlignment: CrossAxisAlignment.start, children:[const Text('Masuk', style: TextStyle(color: Colors.white70, fontSize:12)), Text(fmt(masuk), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))])]))),
+                    const SizedBox(width:12),
+                    Expanded(child: Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(14)), child: Row(children:[const Icon(Icons.arrow_upward, color: Colors.redAccent, size:18), const SizedBox(width:6), Column(crossAxisAlignment: CrossAxisAlignment.start, children:[const Text('Keluar', style: TextStyle(color: Colors.white70, fontSize:12)), Text(fmt(keluar), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))])]))),
+                  ])
+                ])),
+                const SizedBox(height:20),
+                const Text('Transaksi Terakhir', style: TextStyle(fontSize:18, fontWeight: FontWeight.bold)),
+                const SizedBox(height:12),
+                ...txs.map((t)=> Container(margin: const EdgeInsets.only(bottom:10), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: Row(children:[
+                  Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: (t.isIn?Colors.green:Colors.red).withOpacity(0.1), borderRadius: BorderRadius.circular(12)), child: Icon(t.icon, color: t.isIn?Colors.green:Colors.red)),
+                  const SizedBox(width:12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600)), Text(t.cat+' • '+DateFormat('dd MMM, HH:mm').format(t.date), style: const TextStyle(color: Colors.grey, fontSize:12))])),
+                  Text((t.isIn?'+ ':'- ')+fmt(t.amount.abs()), style: TextStyle(fontWeight: FontWeight.bold, color: t.isIn?Colors.green:Colors.red))
+                ]))).toList(),
+              ]);
+            }
+            Widget buildStats(){
+              double total = masuk+keluar;
+              return ListView(padding: const EdgeInsets.all(20), children:[
+                const Text('Statistik Bulan Ini', style: TextStyle(fontSize:22, fontWeight: FontWeight.bold)),
+                const SizedBox(height:20),
+                Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)), child: Column(children:[
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children:[Text('Pemasukan', style: const TextStyle(color: Colors.grey)), Text(fmt(masuk), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green))]),
+                  const SizedBox(height:12), ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: total==0?0:masuk/total, minHeight:12, backgroundColor: Colors.grey[200], color: Colors.green)),
+                  const SizedBox(height:20),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children:[Text('Pengeluaran', style: const TextStyle(color: Colors.grey)), Text(fmt(keluar), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red))]),
+                  const SizedBox(height:12), ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: total==0?0:keluar/total, minHeight:12, backgroundColor: Colors.grey[200], color: Colors.red)),
+                  const SizedBox(height:20),
+                  Text('Sisa: ${fmt(masuk-keluar)}', style: const TextStyle(fontSize:18, fontWeight: FontWeight.bold)),
+                ])),
+                const SizedBox(height:16),
+                Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(16)), child: const Row(children:[Icon(Icons.lightbulb, color: Colors.amber), SizedBox(width:10), Expanded(child: Text('Kamu hemat 23% dibanding bulan lalu! Pertahankan 💪', style: TextStyle(fontWeight: FontWeight.w600)))])),
+              ]);
+            }
+            Widget buildProfile(){
+              return ListView(padding: const EdgeInsets.all(20), children:[
+                const Center(child: CircleAvatar(radius:45, backgroundColor: Color(0xFF4F46E5), child: Text('D', style: TextStyle(fontSize:32, color: Colors.white, fontWeight: FontWeight.bold)))),
+                const SizedBox(height:12), const Center(child: Text('Dhilz', style: TextStyle(fontSize:20, fontWeight: FontWeight.bold))), const Center(child: Text('dhilz14@gmail.com', style: TextStyle(color: Colors.grey))),
+                const SizedBox(height:20),
+                ...['Pengaturan','Notifikasi','Keamanan','Bantuan','Tentang Aplikasi'].map((e)=> Container(margin: const EdgeInsets.only(bottom:10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)), child: ListTile(title: Text(e), trailing: const Icon(Icons.chevron_right)))).toList(),
+                const SizedBox(height:20), const Center(child: Text('DompetKu v1.0 Native • Made with Flutter', style: TextStyle(color: Colors.grey, fontSize:12))),
+              ]);
+            }
+            void showAdd(){
+              final titleC=TextEditingController(); final amtC=TextEditingController(); bool isIn=true;
+              showModalBottomSheet(context: context, isScrollControlled:true, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))), builder:(ctx)=> StatefulBuilder(builder:(ctx,setM)=> Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left:20, right:20, top:20), child: Column(mainAxisSize: MainAxisSize.min, children:[
+                const Text('Tambah Transaksi', style: TextStyle(fontSize:18, fontWeight: FontWeight.bold)),
+                const SizedBox(height:16),
+                SegmentedButton<bool>(segments: const [ButtonSegment(value:true, label: Text('Pemasukan'), icon: Icon(Icons.add)), ButtonSegment(value:false, label: Text('Pengeluaran'), icon: Icon(Icons.remove))], selected:{isIn}, onSelectionChanged:(s)=>setM(()=>isIn=s.first)),
+                const SizedBox(height:16),
+                TextField(controller:titleC, decoration: const InputDecoration(labelText:'Nama (contoh: Jajan)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))))),
+                const SizedBox(height:12),
+                TextField(controller:amtC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText:'Jumlah (Rp)', prefixText:'Rp ', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))))),
+                const SizedBox(height:16),
+                SizedBox(width:double.infinity, child: FilledButton(onPressed:(){ if(titleC.text.isNotEmpty && amtC.text.isNotEmpty){ addTx(titleC.text, double.tryParse(amtC.text)??0, isIn, isIn?'Pemasukan':'Pengeluaran'); Navigator.pop(ctx);} }, child: const Text('Simpan'))),
+                const SizedBox(height:20),
+              ]))));
             }
           }
           DART
-          cd temp_app && flutter pub add webview_flutter && flutter build apk --release
+          cd temp_app && flutter pub add intl && flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: app-release-offline
+          name: app-release-native-smooth
           path: temp_app/build/app/outputs/flutter-apk/app-release.apk
