@@ -16,7 +16,7 @@ jobs:
       - run: flutter create --project-name dil9 temp_app
       - run: |
           cp main.dart temp_app/lib/main.dart
-          cd temp_app && flutter pub add intl && flutter build apk --release
+          cd temp_app && flutter pub add intl && flutter pub add permission_handler:11.3.1 && flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: app-release-native-smooth
