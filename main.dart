@@ -1,88 +1,61 @@
 import 'package:flutter/material.dart';
-void main() => runApp(const DompetKuApp());
+import 'package:permission_handler/permission_handler.dart';
+void main() async { WidgetsFlutterBinding.ensureInitialized(); await Permission.notification.request(); runApp(const DompetKuApp()); }
 class DompetKuApp extends StatelessWidget {
   const DompetKuApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'DompetKu',
-      theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
-      home: const HomePage(),
-    );
+    return MaterialApp(debugShowCheckedModeBanner: false, title: 'DompetKu', theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: const Color(0xFF0F0F14), cardColor: const Color(0xFF1C1C26), colorScheme: const ColorScheme.dark(primary: Color(0xFFD4AF37), secondary: Color(0xFF00E5A0), surface: Color(0xFF1C1C26)), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0F0F14), elevation: 0)), home: const HomePage());
   }
 }
-class Trx {
-  final String title; final String cat; final double amount; final bool isIn; final DateTime date;
-  Trx(this.title, this.cat, this.amount, this.isIn, this.date);
-}
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
+class Trx { final String title; final String cat; final double amount; final bool isIn; final DateTime date; Trx(this.title, this.cat, this.amount, this.isIn, this.date); }
+class Goal { String name; double target; double saved; Goal(this.name, this.target, this.saved); }
+class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState() => _HomePageState(); }
 class _HomePageState extends State<HomePage> {
-  List<Trx> list = [
-    Trx('Gaji', 'Pemasukan', 3000000, true, DateTime.now()),
-    Trx('Jajan', 'Makan', 25000, false, DateTime.now()),
-  ];
-  int tab = 0;
+  List<Trx> list = [Trx('Gaji', 'Pemasukan', 3000000, true, DateTime.now()), Trx('Jajan Seblak', 'Makan', 25000, false, DateTime.now()), Trx('Bensin', 'Transport', 50000, false, DateTime.now())];
+  List<Goal> goals = [Goal('HP Baru', 3000000, 850000), Goal('Dana Darurat', 5000000, 1200000)];
+  int tab = 0; String search = ''; String filterCat = 'Semua'; double budget = 2000000; int page = 0;
   double get saldo => list.fold(0, (s, e) => s + (e.isIn ? e.amount : -e.amount));
   double get masuk => list.where((e) => e.isIn).fold(0, (s, e) => s + e.amount);
   double get keluar => list.where((e) => !e.isIn).fold(0, (s, e) => s + e.amount);
   String rp(double v) => 'Rp ${v.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.')}';
+  List<Trx> get shown { var x = list; if (tab == 1) x = x.where((e) => e.isIn).toList(); if (tab == 2) x = x.where((e) => !e.isIn).toList(); if (filterCat != 'Semua') x = x.where((e) => e.cat == filterCat).toList(); if (search.isNotEmpty) x = x.where((e) => e.title.toLowerCase().contains(search.toLowerCase())).toList(); return x; }
   void addTrx() {
-    final titleC = TextEditingController();
-    final amountC = TextEditingController();
-    bool isIn = true;
-    String cat = 'Umum';
-    showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) {
-      return StatefulBuilder(builder: (ctx, setS) {
-        return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Tambah Transaksi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            TextField(controller: titleC, decoration: const InputDecoration(labelText: 'Judul, contoh: Gaji / Jajan', border: OutlineInputBorder())),
-            const SizedBox(height: 10),
-            TextField(controller: amountC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah', border: OutlineInputBorder())),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(value: cat, decoration: const InputDecoration(border: OutlineInputBorder()), items: const [DropdownMenuItem(value: 'Umum', child: Text('Umum')), DropdownMenuItem(value: 'Makan', child: Text('Makan')), DropdownMenuItem(value: 'Transport', child: Text('Transport')), DropdownMenuItem(value: 'Pemasukan', child: Text('Pemasukan')), DropdownMenuItem(value: 'Belanja', child: Text('Belanja'))], onChanged: (v) => setS(() => cat = v!)),
-            const SizedBox(height: 10),
-            Row(children: [Expanded(child: ChoiceChip(label: const Text('Masuk'), selected: isIn, onSelected: (_) => setS(() => isIn = true))), const SizedBox(width: 8), Expanded(child: ChoiceChip(label: const Text('Keluar'), selected: !isIn, onSelected: (_) => setS(() => isIn = false)))]),
-            const SizedBox(height: 12),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: () {
-              if (titleC.text.isEmpty || amountC.text.isEmpty) return;
-              setState(() => list.insert(0, Trx(titleC.text, cat, double.tryParse(amountC.text) ?? 0, isIn, DateTime.now())));
-              Navigator.pop(ctx);
-            }, child: const Text('Simpan'))),
-            const SizedBox(height: 16),
-          ]),
-        );
-      });
-    });
+    final tC = TextEditingController(); final aC = TextEditingController(); bool isIn = false; String cat = 'Makan';
+    showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: const Color(0xFF1C1C26), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))), builder: (ctx) => StatefulBuilder(builder: (ctx, setS) => Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20), child: Column(mainAxisSize: MainAxisSize.min, children: [Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))), const SizedBox(height: 16), const Text('Transaksi Baru', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), const SizedBox(height: 16), TextField(controller: tC, decoration: const InputDecoration(labelText: 'Judul', border: OutlineInputBorder(), prefixIcon: Icon(Icons.edit))), const SizedBox(height: 12), TextField(controller: aC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah Rp', border: OutlineInputBorder(), prefixIcon: Icon(Icons.money))), const SizedBox(height: 12), DropdownButtonFormField<String>(value: cat, decoration: const InputDecoration(border: OutlineInputBorder()), items: ['Makan','Transport','Belanja','Pemasukan','Hiburan','Lainnya'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (v) => setS(() => cat = v!)), const SizedBox(height: 12), Row(children: [Expanded(child: ChoiceChip(label: const Center(child: Text('Masuk')), selected: isIn, selectedColor: Colors.green, onSelected: (_) => setS(() => isIn = true))), const SizedBox(width: 8), Expanded(child: ChoiceChip(label: const Center(child: Text('Keluar')), selected: !isIn, selectedColor: Colors.red, onSelected: (_) => setS(() => isIn = false)))]), const SizedBox(height: 16), SizedBox(width: double.infinity, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD4AF37), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () { if (tC.text.isEmpty || aC.text.isEmpty) return; setState(() => list.insert(0, Trx(tC.text, cat, double.tryParse(aC.text) ?? 0, isIn, DateTime.now()))); Navigator.pop(ctx); }, child: const Text('SIMPAN', style: TextStyle(fontWeight: FontWeight.bold)))), const SizedBox(height: 20)]))));
   }
+  void addGoal() {
+    final nC = TextEditingController(); final tC = TextEditingController();
+    showDialog(context: context, builder: (ctx) => AlertDialog(backgroundColor: const Color(0xFF1C1C26), title: const Text('Target Baru'), content: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: nC, decoration: const InputDecoration(labelText: 'Nama target')), TextField(controller: tC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Target Rp'))]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')), FilledButton(onPressed: () { setState(() => goals.add(Goal(nC.text, double.tryParse(tC.text) ?? 0, 0))); Navigator.pop(ctx); }, child: const Text('Tambah'))]));
+  }
+  void setBudget() {
+    final bC = TextEditingController(text: budget.toStringAsFixed(0));
+    showDialog(context: context, builder: (ctx) => AlertDialog(backgroundColor: const Color(0xFF1C1C26), title: const Text('Set Budget Bulanan'), content: TextField(controller: bC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Budget Rp')), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')), FilledButton(onPressed: () { setState(() => budget = double.tryParse(bC.text) ?? budget); Navigator.pop(ctx); }, child: const Text('Simpan'))]));
+  }
+  Widget bar(String label, double v, double max, Color c) => Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [SizedBox(width: 80, child: Text(label, style: const TextStyle(fontSize: 12))), Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: max == 0 ? 0 : (v / max).clamp(0, 1), minHeight: 10, backgroundColor: Colors.white10, valueColor: AlwaysStoppedAnimation(c)))), const SizedBox(width: 8), SizedBox(width: 80, child: Text(rp(v), style: const TextStyle(fontSize: 12), textAlign: TextAlign.right))]));
   @override
   Widget build(BuildContext context) {
-    final shown = tab == 0 ? list : tab == 1 ? list.where((e) => e.isIn).toList() : list.where((e) => !e.isIn).toList();
-    return Scaffold(
-      appBar: AppBar(title: const Text('DompetKu'), actions: [IconButton(icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotifPage())))]),
-      body: Column(children: [
-        Container(margin: const EdgeInsets.all(16), padding: const EdgeInsets.all(20), width: double.infinity, decoration: BoxDecoration(color: Colors.teal, borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Saldo', style: TextStyle(color: Colors.white70)), Text(rp(saldo), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)), const SizedBox(height: 12), Row(children: [Expanded(child: Text('Masuk\n${rp(masuk)}', style: const TextStyle(color: Colors.white))), Expanded(child: Text('Keluar\n${rp(keluar)}', style: const TextStyle(color: Colors.white)))] )])),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SegmentedButton<int>(segments: const [ButtonSegment(value: 0, label: Text('Semua')), ButtonSegment(value: 1, label: Text('Masuk')), ButtonSegment(value: 2, label: Text('Keluar'))], selected: {tab}, onSelectionChanged: (s) => setState(() => tab = s.first))),
-        Expanded(child: shown.isEmpty ? const Center(child: Text('Belum ada transaksi')) : ListView.builder(itemCount: shown.length, itemBuilder: (ctx, i) {
-          final e = shown[i];
-          return Dismissible(key: ValueKey(e.title + e.date.toString() + i.toString()), background: Container(color: Colors.red, alignment: Alignment.centerRight, padding: const EdgeInsets.only(right: 16), child: const Icon(Icons.delete, color: Colors.white)), direction: DismissDirection.endToStart, onDismissed: (_) => setState(() => list.remove(e)), child: ListTile(leading: CircleAvatar(backgroundColor: e.isIn ? Colors.green.shade100 : Colors.red.shade100, child: Icon(e.isIn ? Icons.arrow_downward : Icons.arrow_upward, color: e.isIn ? Colors.green : Colors.red)), title: Text(e.title), subtitle: Text(e.cat), trailing: Text('${e.isIn ? '+' : '-'} ${rp(e.amount)}', style: TextStyle(fontWeight: FontWeight.bold, color: e.isIn ? Colors.green : Colors.red))));
-        })),
+    double progBudget = budget == 0 ? 0 : keluar / budget;
+    return Scaffold(appBar: AppBar(title: const Row(children: [CircleAvatar(backgroundColor: Color(0xFFD4AF37), child: Text('D', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))), SizedBox(width: 10), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('DompetKu', style: TextStyle(fontWeight: FontWeight.bold)), Text('Dark Elegan', style: TextStyle(fontSize: 11, color: Colors.white54))])]), actions: [IconButton(icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotifPage()))), IconButton(icon: const Icon(Icons.settings_outlined), onPressed: setBudget)]),
+      body: page == 0 ? Column(children: [
+        Container(margin: const EdgeInsets.all(16), padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1C1C26), Color(0xFF2A2A3A)]), borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFD4AF37).withOpacity(0.3))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Row(children: [Text('TOTAL SALDO', style: TextStyle(letterSpacing: 1.2, color: Colors.white54, fontSize: 11)), Spacer(), Icon(Icons.visibility, size: 18, color: Colors.white54)]), const SizedBox(height: 6), Text(rp(saldo), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)), const SizedBox(height: 16), Row(children: [Expanded(child: Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.green.withOpacity(0.12), borderRadius: BorderRadius.circular(14)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Row(children: [Icon(Icons.arrow_downward, size: 14, color: Colors.green), Text(' Masuk', style: TextStyle(color: Colors.green, fontSize: 12))]), Text(rp(masuk), style: const TextStyle(fontWeight: FontWeight.bold))]))), const SizedBox(width: 10), Expanded(child: Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.red.withOpacity(0.12), borderRadius: BorderRadius.circular(14)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Row(children: [Icon(Icons.arrow_upward, size: 14, color: Colors.redAccent), Text(' Keluar', style: TextStyle(color: Colors.redAccent, fontSize: 12))]), Text(rp(keluar), style: const TextStyle(fontWeight: FontWeight.bold))])))]), const SizedBox(height: 14), Row(children: [const Text('Budget Bulanan', style: TextStyle(fontSize: 12, color: Colors.white70)), const Spacer(), Text('${(progBudget * 100).toStringAsFixed(0)}% • ${rp(keluar)} / ${rp(budget)}', style: const TextStyle(fontSize: 12))]), const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: progBudget.clamp(0, 1), minHeight: 8, backgroundColor: Colors.white10, valueColor: AlwaysStoppedAnimation(progBudget > 0.9 ? Colors.red : const Color(0xFFD4AF37))))),
+        ])),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(onChanged: (v) => setState(() => search = v), decoration: InputDecoration(hintText: 'Cari transaksi...', prefixIcon: const Icon(Icons.search), filled: true, fillColor: const Color(0xFF1C1C26), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)))),
+        const SizedBox(height: 10),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [SegmentedButton<int>(segments: const [ButtonSegment(value: 0, label: Text('Semua')), ButtonSegment(value: 1, label: Text('Masuk')), ButtonSegment(value: 2, label: Text('Keluar'))], selected: {tab}, onSelectionChanged: (s) => setState(() => tab = s.first)), const Spacer(), DropdownButton<String>(value: filterCat, dropdownColor: const Color(0xFF1C1C26), underline: const SizedBox(), items: ['Semua','Makan','Transport','Belanja','Pemasukan','Hiburan','Lainnya'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (v) => setState(() => filterCat = v!))])),
+        const SizedBox(height: 8),
+        Expanded(child: shown.isEmpty ? const Center(child: Text('Belum ada transaksi')) : ListView.builder(itemCount: shown.length, itemBuilder: (ctx, i) { final e = shown[i]; return Dismissible(key: ValueKey(e.title + i.toString() + e.date.toString()), background: Container(color: Colors.red, alignment: Alignment.centerRight, padding: const EdgeInsets.only(right: 16), child: const Icon(Icons.delete, color: Colors.white)), direction: DismissDirection.endToStart, onDismissed: (_) => setState(() => list.remove(e)), child: Container(margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), decoration: BoxDecoration(color: const Color(0xFF1C1C26), borderRadius: BorderRadius.circular(16)), child: ListTile(leading: CircleAvatar(backgroundColor: e.isIn ? Colors.green.withOpacity(0.15) : Colors.red.withOpacity(0.15), child: Icon(e.isIn ? Icons.arrow_downward : Icons.arrow_upward, color: e.isIn ? Colors.green : Colors.redAccent)), title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text(e.cat), trailing: Text('${e.isIn ? '+' : '-'} ${rp(e.amount)}', style: TextStyle(fontWeight: FontWeight.bold, color: e.isIn ? Colors.green : Colors.redAccent)))))); })),
+      ]) : page == 1 ? ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('Grafik Pengeluaran', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), const SizedBox(height: 12),
+        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF1C1C26), borderRadius: BorderRadius.circular(20)), child: Column(children: [bar('Makan', list.where((e) => e.cat == 'Makan' && !e.isIn).fold(0.0, (s, e) => s + e.amount), keluar, Colors.orange), bar('Transport', list.where((e) => e.cat == 'Transport' && !e.isIn).fold(0.0, (s, e) => s + e.amount), keluar, Colors.blue), bar('Belanja', list.where((e) => e.cat == 'Belanja' && !e.isIn).fold(0.0, (s, e) => s + e.amount), keluar, Colors.purple), bar('Hiburan', list.where((e) => e.cat == 'Hiburan' && !e.isIn).fold(0.0, (s, e) => s + e.amount), keluar, Colors.pink), bar('Lainnya', list.where((e) => e.cat == 'Lainnya' && !e.isIn).fold(0.0, (s, e) => s + e.amount), keluar, Colors.grey)])),
+        const SizedBox(height: 16), Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF1C1C26), borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Ringkasan', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8), Text('Total Transaksi: ${list.length}'), Text('Rata-rata Pengeluaran: ${rp(list.isEmpty ? 0 : keluar / list.where((e) => !e.isIn).length.clamp(1, 999))}'), Text('Sisa Budget: ${rp(budget - keluar)}', style: TextStyle(color: (budget - keluar) < 0 ? Colors.red : Colors.green))]))])
+      : ListView(padding: const EdgeInsets.all(16), children: [
+        Row(children: [const Expanded(child: Text('Target Tabungan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))), FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD4AF37), foregroundColor: Colors.black), onPressed: addGoal, icon: const Icon(Icons.add), label: const Text('Baru'))]), const SizedBox(height: 12),
+        ...goals.map((g) { double p = g.target == 0 ? 0 : (g.saved / g.target).clamp(0, 1); return Container(margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF1C1C26), borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Expanded(child: Text(g.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))), Text('${(p * 100).toStringAsFixed(0)}%', style: const TextStyle(color: Color(0xFFD4AF37), fontWeight: FontWeight.bold))]), const SizedBox(height: 6), Text('${rp(g.saved)} / ${rp(g.target)}', style: const TextStyle(color: Colors.white54)), const SizedBox(height: 8), ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: p, minHeight: 10, backgroundColor: Colors.white10, valueColor: const AlwaysStoppedAnimation(Color(0xFFD4AF37)))), const SizedBox(height: 10), Row(children: [Expanded(child: OutlinedButton(onPressed: () { setState(() => g.saved += 50000); }, child: const Text('+ Rp 50rb'))), const SizedBox(width: 8), Expanded(child: OutlinedButton(onPressed: () { setState(() => g.saved = (g.saved - 50000).clamp(0, 999999999)); }, child: const Text('- Rp 50rb')))])])); }).toList(),
       ]),
-      floatingActionButton: FloatingActionButton.extended(onPressed: addTrx, icon: const Icon(Icons.add), label: const Text('Tambah')),
+      floatingActionButton: FloatingActionButton.extended(backgroundColor: const Color(0xFFD4AF37), foregroundColor: Colors.black, onPressed: addTrx, icon: const Icon(Icons.add), label: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.bold))),
+      bottomNavigationBar: NavigationBar(backgroundColor: const Color(0xFF0F0F14), selectedIndex: page, onDestinationSelected: (i) => setState(() => page = i), destinations: const [NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'), NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Laporan'), NavigationDestination(icon: Icon(Icons.savings_outlined), selectedIcon: Icon(Icons.savings), label: 'Target')]),
     );
   }
 }
-class NotifPage extends StatelessWidget {
-  const NotifPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(title: const Text('Notifikasi')), body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.notifications_active_outlined, size: 64, color: Colors.teal), const SizedBox(height: 12), const Text('Notifikasi aktif'), const SizedBox(height: 12), FilledButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Buka Pengaturan HP > Aplikasi > DompetKu > Notifikasi'))), child: const Text('Buka Pengaturan Notifikasi'))])));
-  }
-}
+class NotifPage extends StatelessWidget { const NotifPage({super.key}); @override Widget build(BuildContext context) { return Scaffold(backgroundColor: const Color(0xFF0F0F14), appBar: AppBar(title: const Text('Notifikasi')), body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.notifications_active, size: 64, color: Color(0xFFD4AF37)), const SizedBox(height: 12), const Text('Notifikasi Aktif', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 12), FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD4AF37), foregroundColor: Colors.black), onPressed: () async { await Permission.notification.request(); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Buka Pengaturan HP > Aplikasi > DompetKu > Notifikasi'))); }, child: const Text('Cek Izin Notifikasi'))]))); } }
